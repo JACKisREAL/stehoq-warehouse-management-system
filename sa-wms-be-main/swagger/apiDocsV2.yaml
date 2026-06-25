@@ -1,0 +1,451 @@
+openapi: 3.0.0
+info:
+  title: Warehouse Management API V2
+  version: 1.0.0
+  description: Dokumentasi API untuk Work Orders, Reports, dan Analytics.
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+tags:
+  - name: Work Orders
+  - name: Reports
+  - name: Analytics
+
+paths:
+  /api/work-orders:
+    get:
+      tags:
+        - Work Orders
+      summary: Dapatkan semua Work Order
+      description: Mengambil daftar WO dengan filter kategori (Inbound/Outbound) dan status.
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: category
+          schema:
+            type: string
+            enum: [Inbound, Outbound]
+        - in: query
+          name: status
+          schema:
+            type: string
+            enum: [To-Do, On Progress, Done]
+      responses:
+        "200":
+          description: Daftar Work Order berhasil diambil.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    type: array
+                    items:
+                      type: object
+    post:
+      tags:
+        - Work Orders
+      summary: Buat Work Order baru (Inbound/Outbound)
+      description: Membuat dokumen perintah kerja. WO Number akan auto-generated dengan prefix WO_IN atau WO_OUT.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - category
+                - warehouseID
+                - storageBinID
+                - assetID
+                - qty
+                - status
+              properties:
+                category:
+                  type: string
+                  enum: [Inbound, Outbound]
+                  example: "Inbound"
+                warehouseID:
+                  type: string
+                  format: uuid
+                storageBinID:
+                  type: string
+                  format: uuid
+                assetID:
+                  type: string
+                  format: uuid
+                qty:
+                  type: integer
+                  example: 10
+                remarks:
+                  type: string
+                status:
+                  type: string
+                  enum: [To-Do, On Progress, Done]
+                  example: "To-Do"
+      responses:
+        "201":
+          description: Work Order berhasil dibuat.
+
+  /api/work-orders/{id}:
+    get:
+      tags:
+        - Work Orders
+      summary: Detail Work Order
+      description: Menampilkan detail dari WO.
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            format: uuid
+            example: "550e8400-e29b-41d4-a716-446655440000"
+      responses:
+        "200":
+          description: Detail dari WO.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    type: object
+        "404":
+          description: WO tidak ditemukan
+    put:
+      tags:
+        - Work Orders
+      summary: Update WO
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            format: uuid
+            example: "550e8400-e29b-41d4-a716-446655440000"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - category
+                - warehouseID
+                - storageBinID
+                - assetID
+                - qty
+                - status
+              properties:
+                category:
+                  type: string
+                  enum: [Inbound, Outbound]
+                  example: "Inbound"
+                warehouseID:
+                  type: string
+                  format: uuid
+                storageBinID:
+                  type: string
+                  format: uuid
+                assetID:
+                  type: string
+                  format: uuid
+                qty:
+                  type: integer
+                  example: 10
+                remarks:
+                  type: string
+                status:
+                  type: string
+                  enum: [To-Do, On Progress, Done]
+                  example: "To-Do"
+      responses:
+        "200":
+          description: WO berhasil diupdate
+        "404":
+          description: WO tidak ditemukan
+    delete:
+      tags:
+        - Work Orders
+      summary: Hapus WO
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            format: uuid
+            example: "550e8400-e29b-41d4-a716-446655440000"
+      responses:
+        "200":
+          description: WO berhasil dihapus
+        "404":
+          description: WO tidak ditemukan
+
+  /api/work-orders/{id}/process:
+    get:
+      tags:
+        - Work Orders
+      summary: Detail Process Work Order (Inbound/Outbound)
+      description: Menampilkan data detail proses dari WO Inbound/Outbound
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            format: uuid
+            example: "550e8400-e29b-41d4-a716-446655440000"
+        - in: query
+          name: category
+          required: false
+          schema:
+            type: string
+            enum: [Inbound, Outbound]
+      responses:
+        "200":
+          description: Detail hasil scan (Scanned At, Scanned By, Label Code, Inbound Scan?).
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        wo_number:
+                          type: string
+                        label_code:
+                          type: string
+                        inbound_scan:
+                          type: string?
+                          format: timestamp
+                        scanned_at:
+                          type: string
+                          format: timestamp
+                        scanned_by:
+                          type: string
+                          format: timestamp
+        "404":
+          description: WO tidak ditemukan
+
+  /api/work-orders/print:
+    post:
+      tags:
+        - Work Orders
+      summary: Print Label Asset dari WO yang dipilih
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - woID
+              properties:
+                woID:
+                  type: string
+                  format: uuid
+      responses:
+        "201":
+          description: Label siap diprint.
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+
+  /api/work-orders/{id}/scan:
+    post:
+      tags:
+        - Work Orders
+      summary: Proses Scan Label (Inbound/Outbound)
+      description: Melakukan scan label berdasarkan WO. Untuk Outbound, berlaku aturan FIFO (scan harus urut dari inbound terlama).
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            format: uuid
+            example: "550e8400-e29b-41d4-a716-446655440000"
+        - in: query
+          name: category
+          required: false
+          schema:
+            type: string
+            enum: [Inbound, Outbound]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - labelCode
+              properties:
+                labelCode:
+                  type: string
+                  example: "AST_01_000001"
+      responses:
+        "200":
+          description: Scan berhasil, status WO akan terupdate otomatis.
+        "400":
+          description: Duplicate scan atau tidak sesuai urutan FIFO.
+
+  /api/reports/transactions:
+    get:
+      tags:
+        - Reports
+      summary: Get Transaction Log
+      description: Mendapatkan log transaksi inbound-outbound. Data ini bersifat read-only.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Daftar log transaksi lengkap dengan info label dan penanggung jawab.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id:
+                          type: string
+                          format: uuid
+                        woNumber:
+                          type: string
+                        category:
+                          type: string
+                          enum: [Inbound, Outbound]
+                        warehouseName:
+                          type: string
+                        storageBinAddress:
+                          type: string
+                        assetName:
+                          type: string
+                        supplierName:
+                          type: string
+                        remarks:
+                          type: string
+                        labelCode:
+                          type: string
+                        scannedAt:
+                          type: string
+                          format: timestamp
+                        scannedBy:
+                          type: string
+                        stock:
+                          type: integer
+
+  /api/reports/export-excel:
+    get:
+      tags:
+        - Reports
+      summary: Download Report dalam format Excel
+      description: Mengunduh log transaksi dalam format Excel.
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: start_date
+          required: true
+          schema:
+            type: string
+            default: "2023-01-01"
+          description: Tanggal awal dalam format YYYY-MM-DD
+        - in: query
+          name: end_date
+          required: true
+          schema:
+            type: string
+            default: "2023-01-01"
+          description: Tanggal awal dalam format YYYY-MM-DD
+      responses:
+        "200":
+          description: File Excel berhasil digenerate.
+          content:
+            application/vnd.ms-excel:
+              schema:
+                type: string
+                format: binary
+
+  /api/analytics/stock-summary:
+    get:
+      tags:
+        - Analytics
+      summary: Summary Total Stock
+      description: Mendapatkan data ringkasan stok untuk visualisasi chart.
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: warehouseID
+          schema:
+            type: string
+            format: uuid
+        - in: query
+          name: storageBinID
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Data summary stok berdasarkan filter.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        asset:
+                          type: object
+                        warehouseName:
+                          type: string
+                        storageBinAddress:
+                          type: string
+                        stock:
+                          type: integer
+                          example: 10
